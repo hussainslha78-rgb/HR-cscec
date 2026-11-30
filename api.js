@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════
-   HR System — api.js (تطبيق الموبايل / PWA) v7.3
+   HR System — api.js (تطبيق الموبايل / PWA) v7.11
    • بديل google.script.run: نفس الواجهة بالظبط، بس بتكلّم الـ API (Apps Script doPost) بـ fetch
    • شاشة الربط (لينك الـ API + مفتاح الربط) — مرة واحدة على كل موبايل
    • Service Worker: يفتح من غير نت + إشعار بالتحديثات
@@ -9,7 +9,19 @@
   var CFG_KEY='hr_api', TIMEOUT=60000;
 
   // ═══ الإعدادات المحفوظة على الموبايل ═══
-  function cfg(){ try{ return JSON.parse(localStorage.getItem(CFG_KEY)||'null'); }catch(e){ return null; } }
+  // [v7.11] لينك الـ API ممكن ييجي من config.js على GitHub (زي باقي المشاريع) — ولو موجود هو اللي بيكسب.
+  // المفتاح بس هو اللي بيتحفظ على الموبايل (مايتحطش في الريبو لأنه Public)
+  function confUrl_(){
+    var u=String((window.HR_CONFIG && window.HR_CONFIG.apiUrl) || '').trim();
+    return /^https:\/\/script\.google(usercontent)?\.com\/\S+$/.test(u) ? u : '';
+  }
+  window.hrConfUrl_ = confUrl_;
+  function cfg(){
+    var c=null; try{ c=JSON.parse(localStorage.getItem(CFG_KEY)||'null'); }catch(e){}
+    var u=confUrl_();
+    if(u) return (c && c.token) ? {url:u, token:c.token, at:c.at} : null;
+    return c;
+  }
   function setCfg(c){ try{ if(c) localStorage.setItem(CFG_KEY, JSON.stringify(c)); else localStorage.removeItem(CFG_KEY); }catch(e){} }
   window.hrApiCfg_ = cfg;
 
@@ -48,7 +60,7 @@
         // بنجرّب النت بطلب صغير لـ Google: لو وصل يبقى النت شغال والمشكلة في نشر الـ API
         return probeNet_().then(function(online){
           if(!online) throw e;
-          var x=new Error('⚠️ النت شغال، بس الشيت مش بيرد. في Apps Script: Deploy ← Manage deployments ← ✏️ ← Execute as: Me · Who has access: Anyone · Version: New version ← Deploy');
+          var x=new Error('⚠️ النت شغال، بس الشيت مش بيرد. في Apps Script: Deploy ← Manage deployments ← ✏️ ← Execute as: Me · Who has access: Anyone · Version: New version ← Deploy'+(confUrl_() ? ' — واتأكد إن اللينك في config.js على GitHub هو نفس "Web app URL"' : ''));
           x.code='APIDOWN'; throw x;
         });
       })
@@ -85,7 +97,9 @@
       '<div class="sheet-hd"><span>📱 ربط التطبيق بالشيت</span></div>'+
       (why ? '<div class="notice err">'+esc(why)+'</div>' : '')+
       '<p class="hint" style="margin:-4px 0 12px;font-size:12.5px">مرة واحدة بس: من الشيت افتح <b>⚙️ HR System ← 📱 ربط تطبيق الموبايل</b> واضغط "📧 ابعت لينك الربط" — وافتح اللينك من الموبايل ده. أو الصق البيانات هنا:</p>'+
-      '<div class="f"><label for="su_url">لينك الـ API (Web App)</label><input id="su_url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(c.url||'')+'"></div>'+
+      (confUrl_()
+        ? '<div class="notice" style="font-size:12.5px;background:rgba(98,211,148,.12);color:var(--c-green);border-color:rgba(98,211,148,.25)">✓ لينك الـ API جاي من <b>config.js</b> على GitHub — محتاج المفتاح بس</div><input id="su_url" type="hidden" value="'+esc(confUrl_())+'">'
+        : '<div class="f"><label for="su_url">لينك الـ API (Web App)</label><input id="su_url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(c.url||'')+'"></div>')+
       '<div class="f"><label for="su_tok">مفتاح الربط</label><input id="su_tok" dir="ltr" type="password" autocomplete="off" placeholder="••••••••" value=""></div>'+
       '<button type="button" class="btn bp" id="su_go">🔗 ربط</button>'+
       '<p class="hint">البيانات دي بتتحفظ على الموبايل ده بس.</p></div></div>');
@@ -115,7 +129,7 @@
       (standalone ? '' : '<button type="button" class="btn bp" id="inst_btn" style="display:'+(_installEvt?'flex':'none')+'">📲 ثبّت التطبيق على الموبايل</button>'+
         (ios ? '<p class="hint">على الآيفون: زرار المشاركة ⬆️ ← "Add to Home Screen"</p>' : ''))+
       '<div class="seg"><button type="button" class="btn bs" id="ping_btn">🔄 اختبار الاتصال</button><button type="button" class="btn br" id="unlink_btn">⛔ فك الربط</button></div>'+
-      '<p class="hint">النسخة 7.10 — بيفتح من غير نت، والتسجيل وقت انقطاع النت بيتبعت أول ما يرجع.</p></div>');
+      '<p class="hint">النسخة 7.11 — بيفتح من غير نت، والتسجيل وقت انقطاع النت بيتبعت أول ما يرجع.</p></div>');
     set.insertBefore(card, set.firstChild);
     var ib=document.getElementById('inst_btn');
     if(ib) ib.onclick=function(){ if(!_installEvt) return; _installEvt.prompt(); _installEvt.userChoice.then(function(){ _installEvt=null; ib.style.display='none'; }); };
